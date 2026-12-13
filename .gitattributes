@@ -1,0 +1,5 @@
+# 统一换行符，避免 Windows/Linux 之间反复出现整文件改动
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf

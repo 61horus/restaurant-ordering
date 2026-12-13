@@ -1,0 +1,17 @@
+# 构建产物
+target/
+*.war
+*.class
+
+# IDE
+.idea/
+*.iml
+out/
+
+# 本地密钥与连接配置：真实密码不提交
+db.properties
+*.local.properties
+
+# 日志与临时目录
+*.log
+logs/

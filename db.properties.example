@@ -1,0 +1,9 @@
+# 连接配置模板：复制为 db.properties 后填入真实密码。
+# db.properties 已被 .gitignore 忽略，不要提交；仓库里只保留本文件。
+# 键名必须与 mybatis-config.xml / Spring 配置里的 ${driver} ${url} ${username} ${password} 逐字相同。
+# 这里的 ${} 是配置替换；SQL 里用户输入要用 #{}，不要用 ${}。
+
+driver=com.mysql.cj.jdbc.Driver
+url=jdbc:mysql://127.0.0.1:3306/restaurant_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+username=restaurant_app
+password=CHANGE_ME

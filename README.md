@@ -56,6 +56,7 @@
 ```text
 README.md                    项目入口
 docs/requirements.md         功能、规则、验收、边界
+docs/plan.md                 阶段划分与逐日任务
 docs/environment.md          开发环境与验证方法
 db.properties.example        连接配置模板（真实密码不进仓库）
 .gitignore

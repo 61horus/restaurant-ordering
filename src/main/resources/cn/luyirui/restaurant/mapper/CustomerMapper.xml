@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.luyirui.restaurant.mapper.CustomerMapper">
+
+  <select id="findById" parameterType="int" resultType="Customer">
+    SELECT customer_id, name, phone
+      FROM CUSTOMER
+     WHERE customer_id = #{customerId}
+  </select>
+
+  <select id="findAll" resultType="Customer">
+    SELECT customer_id, name, phone
+      FROM CUSTOMER
+     ORDER BY customer_id
+  </select>
+
+</mapper>

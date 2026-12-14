@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration
+        PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-config.dtd">
+<configuration>
+
+  <!-- 数据库连接信息来自 db.properties（本地文件，不提交；模板见 db.properties.example） -->
+  <properties resource="db.properties"/>
+
+  <settings>
+    <!-- 数据库是 customer_id，Java 是 customerId，靠这个开关自动对上 -->
+    <setting name="mapUnderscoreToCamelCase" value="true"/>
+    <!-- 让 MyBatis 的 SQL 走 log4j，方便在控制台看到真实执行的语句和参数 -->
+    <setting name="logImpl" value="LOG4J"/>
+  </settings>
+
+  <typeAliases>
+    <package name="cn.luyirui.restaurant.pojo"/>
+  </typeAliases>
+
+  <environments default="development">
+    <environment id="development">
+      <transactionManager type="JDBC"/>
+      <dataSource type="POOLED">
+        <property name="driver" value="${driver}"/>
+        <property name="url" value="${url}"/>
+        <property name="username" value="${username}"/>
+        <property name="password" value="${password}"/>
+      </dataSource>
+    </environment>
+  </environments>
+
+  <mappers>
+    <mapper resource="cn/luyirui/restaurant/mapper/CustomerMapper.xml"/>
+  </mappers>
+
+</configuration>

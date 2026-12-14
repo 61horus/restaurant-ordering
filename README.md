@@ -41,7 +41,9 @@
 - [x] 需求、规则与验收场景（`docs/requirements.md`）
 - [x] 数据模型：7 张表、26 个属性（沿用数据库课 Lab 14 的模型，见需求文档第 6 节）
 - [x] 开发环境说明（`docs/environment.md`）
-- [ ] MyBatis 数据层
+- [x] 应用版 schema：补 `is_available` / `end_time` / `status` 与冲突索引（`sql/`）
+- [x] 工程骨架：Maven war + 自检页 + MyBatis 冒烟（`CUSTOMER` 一条链路打通）
+- [ ] MyBatis 数据层（其余 6 张表）
 - [ ] Spring 服务层与事务
 - [ ] Spring MVC 页面
 
@@ -58,11 +60,24 @@ README.md                    项目入口
 docs/requirements.md         功能、规则、验收、边界
 docs/plan.md                 阶段划分与逐日任务
 docs/environment.md          开发环境与验证方法
+docs/devlog.md               开发日志（每天五行）
+sql/schema.sql               应用版建库建表脚本（全新环境）
+sql/migration_01_app_columns.sql  从 Lab 14 模型升级的增量脚本
+src/main/java/               源码（pojo / mapper / util / web）
+src/main/resources/          mybatis-config.xml、Mapper XML、日志配置
+src/main/webapp/             index.jsp 自检页、web.xml
 db.properties.example        连接配置模板（真实密码不进仓库）
 .gitignore
 ```
 
-开始实现后补充 `src/`、`sql/`、`pom.xml`。
+## 本地启动
+
+```bat
+mvn clean package          # 编译 + 跑冒烟测试 + 打 war
+# 把 target/restaurant-ordering.war 放进 Tomcat 的 webapps，或直接用 IDE 的 Tomcat 配置
+```
+
+打开 `/` 是环境自检页，`/health` 会真正查一次数据库并打出行数。
 
 ## 环境（摘要）
 

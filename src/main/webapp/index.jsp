@@ -31,5 +31,9 @@
   —— 这个页面由 Servlet 调 MyBatis 查 CUSTOMER 表，能打出行数就说明连接串和映射都对。
 </p>
 
+<p class="note">
+  功能页面：<a href="<%= request.getContextPath() %>/tables">查空桌</a>
+</p>
+
 </body>
 </html>

@@ -48,6 +48,13 @@
       <version>8.0.33</version>
     </dependency>
 
+    <!-- JSTL：JSP 里用 c:forEach 循环，避免在页面写 Java 代码 -->
+    <dependency>
+      <groupId>javax.servlet</groupId>
+      <artifactId>jstl</artifactId>
+      <version>1.2</version>
+    </dependency>
+
     <!-- 容器提供，打成 war 时不能包含 -->
     <dependency>
       <groupId>javax.servlet</groupId>

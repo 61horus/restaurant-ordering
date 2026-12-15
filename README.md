@@ -43,7 +43,10 @@
 - [x] 开发环境说明（`docs/environment.md`）
 - [x] 应用版 schema：补 `is_available` / `end_time` / `status` 与冲突索引（`sql/`）
 - [x] 工程骨架：Maven war + 自检页 + MyBatis 冒烟（`CUSTOMER` 一条链路打通）
-- [ ] MyBatis 数据层（其余 6 张表）
+- [x] 数据层：顾客 / 桌位 / 分类 / 菜品 / 预约 五张表的 Mapper 与查询
+- [x] 查空桌页面 `/tables`：按时段与人数过滤，排除占用中的预约
+- [ ] 预约下单与冲突判定（事务 + 行锁）
+- [ ] 订单两张表的 Mapper
 - [ ] Spring 服务层与事务
 - [ ] Spring MVC 页面
 

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.luyirui.restaurant.mapper.DiningTableMapper">
+
+  <select id="findAll" resultType="DiningTable">
+    SELECT table_id, table_no, seat_count
+      FROM DINING_TABLE
+     ORDER BY table_no
+  </select>
+
+  <select id="findById" parameterType="int" resultType="DiningTable">
+    SELECT table_id, table_no, seat_count
+      FROM DINING_TABLE
+     WHERE table_id = #{tableId}
+  </select>
+
+  <!--
+    空桌查询：
+      1) 座位数够
+      2) 不存在一条"占桌中"的预约与目标时段相交
+    status 只算 BOOKED / ARRIVED，取消和未到不占桌。
+    相交：r.start_time < #{end} AND #{start} < r.end_time
+  -->
+  <select id="findAvailable" resultType="DiningTable">
+    SELECT t.table_id, t.table_no, t.seat_count
+      FROM DINING_TABLE t
+     WHERE t.seat_count &gt;= #{partySize}
+       AND NOT EXISTS (
+             SELECT 1
+               FROM RESERVATION r
+              WHERE r.table_id = t.table_id
+                AND r.status IN ('BOOKED', 'ARRIVED')
+                AND r.start_time &lt; #{end}
+                AND #{start} &lt; r.end_time
+           )
+     ORDER BY t.table_no
+  </select>
+
+</mapper>

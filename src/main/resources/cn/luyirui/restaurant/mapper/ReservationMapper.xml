@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.luyirui.restaurant.mapper.ReservationMapper">
+
+  <select id="findActiveBetween" resultType="Reservation">
+    SELECT r.reservation_id, r.customer_id, r.table_id,
+           r.start_time, r.end_time, r.party_size, r.status,
+           t.table_no,
+           c.name AS customer_name
+      FROM RESERVATION r
+      JOIN DINING_TABLE t ON t.table_id = r.table_id
+      JOIN CUSTOMER     c ON c.customer_id = r.customer_id
+     WHERE r.status IN ('BOOKED', 'ARRIVED')
+       AND r.start_time &lt; #{to}
+       AND r.end_time   &gt; #{from}
+     ORDER BY r.start_time, t.table_no
+  </select>
+
+</mapper>

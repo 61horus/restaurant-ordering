@@ -32,3 +32,33 @@
 2. `(table_id, start_time)` 索引是给谁用的？——提示：不是给查询页面，是给事务里的加锁查询。
 3. 为什么 `SqlSessionFactory` 只建一次、`SqlSession` 每次新开？——提示：一个持连接池，一个是一次会话，后者不线程安全。
 4. 触发器已经能拦冲突，为什么 Service 层还要再判一次？——提示：触发器给不出可读的冲突信息，也拦不住"先查后插"的业务场景。
+
+---
+
+## 2026-12-15（D2：数据层与空桌查询）
+
+**做了什么** `[AI]`
+
+- 5 张表的 Mapper：`Customer`、`DiningTable`、`Category`、`MenuItem`、`Reservation`（订单两张表等 D4 再建）。
+- 空桌查询 `DiningTableMapper.findAvailable`：座位数够 + `NOT EXISTS` 相交预约。
+- 页面 `/tables`：日期时段人数表单、可用桌、全部桌位、当天有效预约。
+- 8 个测试全过；接口实测：18:00—20:00 排除 T01/T03，20:00—22:00 放行 T01。
+
+**卡在哪**
+
+页面上要区分「还没点查询」和「查了但没空桌」，但 JSP 的 `${empty available}` 把 **null 和空集合当成一回事**——首次进入页面时会误报"这个时段没有可用桌位"。
+
+**怎么改的**
+
+另加一个 `queryText` 属性：只有参数校验通过、真的查过了才设置它。JSP 用 `c:if test="${not empty queryText}"` 决定要不要显示结果区，再用 `empty available` 区分"一张都没有"。**"没查"和"查了是空"是两个状态，不能共用一个变量。**
+
+**下次注意** `[AI]`
+
+`is_available` 映射到 `isAvailable` 是个坑：MyBatis 从 setter `setIsAvailable` 推出属性名 `isAvailable`，下划线转驼峰后正好对上；但如果 POJO 把 getter 写成 `isAvailable()`、字段写成 `available`，映射就会静默变成 null。所以 `MenuItemMapperTest` 里专门断言 `getIsAvailable() != null`。
+
+**本人待确认**
+
+1. 为什么用 `NOT EXISTS` 而不是 `NOT IN (SELECT ...)`？——提示：子查询里有 NULL 时 `NOT IN` 会整体变假；另外 `NOT EXISTS` 能走索引、遇空即停。
+2. 为什么首尾相接（已有 18:00—20:00，新查 20:00—22:00）不算冲突？——提示：看判定式里的 `<`，什么时候该用 `<=`。
+3. 为什么只算 `BOOKED` / `ARRIVED`，不算 `CANCELLED` / `NO_SHOW`？——提示：状态机里"占用"这一档包含谁。
+4. 为什么 JSP 放在 `WEB-INF/views/` 而不是 `webapp/` 根目录？——提示：`WEB-INF` 下的东西浏览器直接访问不到，只能由 Servlet forward 进来。

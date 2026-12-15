@@ -32,6 +32,10 @@
 
   <mappers>
     <mapper resource="cn/luyirui/restaurant/mapper/CustomerMapper.xml"/>
+    <mapper resource="cn/luyirui/restaurant/mapper/DiningTableMapper.xml"/>
+    <mapper resource="cn/luyirui/restaurant/mapper/CategoryMapper.xml"/>
+    <mapper resource="cn/luyirui/restaurant/mapper/MenuItemMapper.xml"/>
+    <mapper resource="cn/luyirui/restaurant/mapper/ReservationMapper.xml"/>
   </mappers>
 
 </configuration>

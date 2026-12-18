@@ -22,4 +22,13 @@ public interface DiningTableMapper {
     List<DiningTable> findAvailable(@Param("start") LocalDateTime start,
                                     @Param("end") LocalDateTime end,
                                     @Param("partySize") Integer partySize);
+
+    /**
+     * 在当前事务里锁住桌位这一行（SELECT ... FOR UPDATE），用来给同一张桌的预约串行化。
+     *
+     * <p>为什么锁桌位行、不锁预约行：FOR UPDATE 只能锁"已经存在的行"。
+     * 新时段往往一条预约都没有，锁不到任何东西，两个并发请求会同时通过冲突检查。
+     * 桌位行总存在，天然是一个稳定的互斥点。
+     */
+    DiningTable lockById(Integer tableId);
 }

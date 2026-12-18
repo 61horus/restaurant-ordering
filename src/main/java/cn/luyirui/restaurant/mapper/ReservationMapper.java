@@ -14,4 +14,18 @@ public interface ReservationMapper {
      */
     List<Reservation> findActiveBetween(@Param("from") LocalDateTime from,
                                         @Param("to") LocalDateTime to);
+
+    /**
+     * 查桌位 tableId 在 [start, end) 内的冲突预约。
+     *
+     * <p>必须和 {@code DiningTableMapper.lockById} 在同一个事务里调用，否则加锁没有意义。
+     */
+    List<Reservation> findConflicts(@Param("tableId") Integer tableId,
+                                    @Param("start") LocalDateTime start,
+                                    @Param("end") LocalDateTime end);
+
+    /** 新增预约，自增主键写回 reservationId。 */
+    int insert(Reservation reservation);
+
+    int deleteById(Integer reservationId);
 }

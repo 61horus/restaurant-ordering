@@ -18,6 +18,7 @@
     input[type=date], input[type=time], input[type=number] { padding: 3px 5px; }
     button { padding: 4px 16px; cursor: pointer; }
     .error { color: #b00020; background: #fdecea; border: 1px solid #f5c6cb; padding: 8px 12px; margin: 14px 0; font-size: 14px; }
+    .ok { color: #1b5e20; background: #e8f5e9; border: 1px solid #c8e6c9; padding: 8px 12px; margin: 14px 0; font-size: 14px; }
     .empty { color: #888; font-size: 14px; }
     .tag { display: inline-block; padding: 1px 8px; border-radius: 3px; background: #e8f5e9; color: #2e7d32; font-size: 12px; }
   </style>
@@ -26,8 +27,12 @@
 
 <p class="sub"><a href="${pageContext.request.contextPath}/">← 首页</a></p>
 
-<h1>查空桌</h1>
+<h1>查空桌与预约</h1>
 <p class="sub">按日期与时段查询可用桌位。占用中的预约（已订 / 已到店）才会挡住桌位，取消和未到不算。</p>
+
+<c:if test="${not empty message}">
+  <div class="${messageOk ? 'ok' : 'error'}">${message}</div>
+</c:if>
 
 <form method="get" action="${pageContext.request.contextPath}/tables">
   <label>日期 <input type="date" name="date" value="${dateText}" required></label>
@@ -57,6 +62,29 @@
     </c:otherwise>
   </c:choose>
 </c:if>
+
+<h2>预约下单</h2>
+<p class="sub">开始时间必须是整点或半点；一次预约默认占用 2 小时。</p>
+<form method="post" action="${pageContext.request.contextPath}/book">
+  <label>顾客
+    <select name="customerId" required>
+      <c:forEach items="${customers}" var="c">
+        <option value="${c.customerId}">${c.name}（${c.phone}）</option>
+      </c:forEach>
+    </select>
+  </label>
+  <label>桌号
+    <select name="tableId" required>
+      <c:forEach items="${empty available ? tables : available}" var="t">
+        <option value="${t.tableId}">${t.tableNo}（${t.seatCount} 座）</option>
+      </c:forEach>
+    </select>
+  </label>
+  <label>日期 <input type="date" name="date" value="${dateText}" required></label>
+  <label>开始 <input type="time" name="start" value="${startText}" step="1800" required></label>
+  <label>人数 <input type="number" name="partySize" value="${partyText}" min="1" max="20" required></label>
+  <button type="submit">提交预约</button>
+</form>
 
 <h2>全部桌位（${tables.size()} 张）</h2>
 <table>

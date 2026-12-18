@@ -1,15 +1,17 @@
 package cn.luyirui.restaurant.web;
 
+import cn.luyirui.restaurant.mapper.CustomerMapper;
 import cn.luyirui.restaurant.mapper.DiningTableMapper;
 import cn.luyirui.restaurant.mapper.ReservationMapper;
-import cn.luyirui.restaurant.util.MyBatisUtils;
-import org.apache.ibatis.session.SqlSession;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.context.support.WebApplicationContextUtils;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -17,15 +19,28 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 
 /**
- * 查空桌页面：/tables
+ * 查空桌与下单预约页面：/tables
  *
- * <p>参数：date=yyyy-MM-dd、start=HH:mm、end=HH:mm、partySize=整数。
+ * <p>GET 参数：date=yyyy-MM-dd、start=HH:mm、end=HH:mm、partySize=整数。
  * 缺省值：今天、18:00—20:00、2 人。
  *
- * <p>这个页面是 F1 的前半段：先看清哪些桌空着，下一步才是下单预约。
+ * <p>Bean 从 Spring 容器取，不再自己 new SqlSession。
  */
 @WebServlet("/tables")
 public class TableAvailabilityServlet extends HttpServlet {
+
+    private DiningTableMapper tableMapper;
+    private ReservationMapper reservationMapper;
+    private CustomerMapper customerMapper;
+
+    @Override
+    public void init() {
+        WebApplicationContext context =
+                WebApplicationContextUtils.getRequiredWebApplicationContext(getServletContext());
+        tableMapper = context.getBean(DiningTableMapper.class);
+        reservationMapper = context.getBean(ReservationMapper.class);
+        customerMapper = context.getBean(CustomerMapper.class);
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -44,52 +59,51 @@ public class TableAvailabilityServlet extends HttpServlet {
         req.setAttribute("endText", endText);
         req.setAttribute("partyText", partyText);
 
+        // 预约结果只显示一次：取出来就从 session 里删掉，刷新页面不会重复弹
+        HttpSession session = req.getSession();
+        Object flash = session.getAttribute("flashMessage");
+        if (flash != null) {
+            req.setAttribute("message", flash);
+            req.setAttribute("messageOk", session.getAttribute("flashOk"));
+            session.removeAttribute("flashMessage");
+            session.removeAttribute("flashOk");
+        }
+
+        req.setAttribute("tables", tableMapper.findAll());
+        req.setAttribute("customers", customerMapper.findAll());
+
         LocalDate day;
         try {
             day = LocalDate.parse(dateText);
         } catch (DateTimeParseException e) {
             req.setAttribute("error", "日期格式不对，应为 yyyy-MM-dd。");
-            loadStaticLists(req);
             req.getRequestDispatcher("/WEB-INF/views/tables.jsp").forward(req, resp);
             return;
         }
 
         String error = validate(startText, endText, partyText);
-        if (error != null) {
-            req.setAttribute("error", error);
-        } else {
-            LocalDateTime start = LocalDateTime.of(day, LocalTime.parse(startText));
-            LocalDateTime end = LocalDateTime.of(day, LocalTime.parse(endText));
-            int partySize = Integer.parseInt(partyText);
+        if (error == null) {
             req.setAttribute("queryText",
-                    dateText + " " + startText + "—" + endText + "，" + partySize + " 人");
+                    dateText + " " + startText + "—" + endText + "，" + partyText + " 人");
+        } else {
+            req.setAttribute("error", error);
         }
 
-        try (SqlSession session = MyBatisUtils.openSession()) {
-            DiningTableMapper tableMapper = session.getMapper(DiningTableMapper.class);
-
-            req.setAttribute("tables", tableMapper.findAll());
-            req.setAttribute("reservations", session.getMapper(ReservationMapper.class)
+        try {
+            req.setAttribute("reservations", reservationMapper
                     .findActiveBetween(day.atStartOfDay(), day.plusDays(1).atStartOfDay()));
 
             if (error == null) {
                 LocalDateTime start = LocalDateTime.of(day, LocalTime.parse(startText));
                 LocalDateTime end = LocalDateTime.of(day, LocalTime.parse(endText));
-                int partySize = Integer.parseInt(partyText);
-                req.setAttribute("available", tableMapper.findAvailable(start, end, partySize));
+                req.setAttribute("available",
+                        tableMapper.findAvailable(start, end, Integer.parseInt(partyText)));
             }
         } catch (RuntimeException e) {
             req.setAttribute("error", "查询失败：" + e.getMessage());
         }
 
         req.getRequestDispatcher("/WEB-INF/views/tables.jsp").forward(req, resp);
-    }
-
-    private void loadStaticLists(HttpServletRequest req) {
-        try (SqlSession session = MyBatisUtils.openSession()) {
-            DiningTableMapper mapper = session.getMapper(DiningTableMapper.class);
-            req.setAttribute("tables", mapper.findAll());
-        }
     }
 
     /** 返回错误提示；没有错误返回 null。 */

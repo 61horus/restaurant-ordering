@@ -2,8 +2,7 @@ package cn.luyirui.restaurant.web;
 
 import cn.luyirui.restaurant.mapper.CustomerMapper;
 import cn.luyirui.restaurant.pojo.Customer;
-import cn.luyirui.restaurant.util.MyBatisUtils;
-import org.apache.ibatis.session.SqlSession;
+import org.springframework.web.context.support.WebApplicationContextUtils;
 
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -16,11 +15,20 @@ import java.util.List;
 /**
  * 环境自检页：/health
  *
- * <p>D1 的验收点——浏览器能打开页面，说明 Tomcat 通了；这个页面能打出数据，
- * 说明 JDBC、db.properties、MyBatis 映射整条链路都通了。
+ * <p>现在数据源由 Spring 管，Servlet 不再自己创建 SqlSession，
+ * 而是从 Spring 容器里取 Mapper 代理（Bean 在 init 里取一次就够）。
  */
 @WebServlet("/health")
 public class HealthServlet extends HttpServlet {
+
+    private CustomerMapper customerMapper;
+
+    @Override
+    public void init() {
+        customerMapper = WebApplicationContextUtils
+                .getRequiredWebApplicationContext(getServletContext())
+                .getBean(CustomerMapper.class);
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -30,8 +38,8 @@ public class HealthServlet extends HttpServlet {
             out.println("java.version = " + System.getProperty("java.version"));
             out.println("servlet      = " + getServletContext().getServerInfo());
 
-            try (SqlSession session = MyBatisUtils.openSession()) {
-                List<Customer> customers = session.getMapper(CustomerMapper.class).findAll();
+            try {
+                List<Customer> customers = customerMapper.findAll();
                 out.println("db           = OK, CUSTOMER rows = " + customers.size());
                 if (!customers.isEmpty()) {
                     Customer first = customers.get(0);

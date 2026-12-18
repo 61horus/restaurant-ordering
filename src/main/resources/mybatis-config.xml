@@ -4,8 +4,12 @@
         "http://mybatis.org/dtd/mybatis-3-config.dtd">
 <configuration>
 
-  <!-- 数据库连接信息来自 db.properties（本地文件，不提交；模板见 db.properties.example） -->
-  <properties resource="db.properties"/>
+  <!--
+    这里只放 MyBatis 自己的配置：settings、类型别名、映射文件。
+    数据源和事务交给 Spring（applicationContext.xml），
+    所以本文件里<b>没有</b> &lt;environments&gt;——SqlSessionFactoryBean 会注入 DataSource，
+    MyBatis 不再自己建连接池，否则一个应用里会有两个连接池。
+  -->
 
   <settings>
     <!-- 数据库是 customer_id，Java 是 customerId，靠这个开关自动对上 -->
@@ -17,18 +21,6 @@
   <typeAliases>
     <package name="cn.luyirui.restaurant.pojo"/>
   </typeAliases>
-
-  <environments default="development">
-    <environment id="development">
-      <transactionManager type="JDBC"/>
-      <dataSource type="POOLED">
-        <property name="driver" value="${driver}"/>
-        <property name="url" value="${url}"/>
-        <property name="username" value="${username}"/>
-        <property name="password" value="${password}"/>
-      </dataSource>
-    </environment>
-  </environments>
 
   <mappers>
     <mapper resource="cn/luyirui/restaurant/mapper/CustomerMapper.xml"/>

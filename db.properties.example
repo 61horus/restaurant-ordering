@@ -1,9 +1,12 @@
 # 连接配置模板：复制为 db.properties 后填入真实密码。
 # db.properties 已被 .gitignore 忽略，不要提交；仓库里只保留本文件。
-# 键名必须与 mybatis-config.xml / Spring 配置里的 ${driver} ${url} ${username} ${password} 逐字相同。
-# 这里的 ${} 是配置替换；SQL 里用户输入要用 #{}，不要用 ${}。
+# 键名与 applicationContext.xml 里的 ${jdbc.driver} 逐字相同。
+#
+# 为什么带 jdbc. 前缀：叫 username / password 这类通用名时，占位符解析不到会回退到
+# 系统属性，可能被解析成当前 Windows 账号，最后报 Access denied for user 'pan'@'localhost'。
+# 这类错误看起来像密码错，实际是键名撞车。
 
-driver=com.mysql.cj.jdbc.Driver
-url=jdbc:mysql://127.0.0.1:3306/restaurant_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-username=restaurant_app
-password=CHANGE_ME
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://127.0.0.1:3306/restaurant_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+jdbc.username=restaurant_app
+jdbc.password=CHANGE_ME

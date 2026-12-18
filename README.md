@@ -45,10 +45,14 @@
 - [x] 工程骨架：Maven war + 自检页 + MyBatis 冒烟（`CUSTOMER` 一条链路打通）
 - [x] 数据层：顾客 / 桌位 / 分类 / 菜品 / 预约 五张表的 Mapper 与查询
 - [x] 查空桌页面 `/tables`：按时段与人数过滤，排除占用中的预约
-- [ ] 预约下单与冲突判定（事务 + 行锁）
+- [x] Spring 容器与事务：`applicationContext.xml`、`@Transactional`、CGLIB 代理
+- [x] 预约下单与冲突判定：事务内锁桌位行 + 重叠判定 + 触发器兜底
+- [x] 预约页面：`POST /book` 提交、重定向、flash 提示
 - [ ] 订单两张表的 Mapper
-- [ ] Spring 服务层与事务
-- [ ] Spring MVC 页面
+- [ ] 开单点菜与单价快照
+- [ ] 结账
+- [ ] 登录
+- [ ] Spring MVC 页面（目前仍是 Servlet + JSP）
 
 ## 与数据库课程作业的关系
 
@@ -66,9 +70,9 @@ docs/environment.md          开发环境与验证方法
 docs/devlog.md               开发日志（每天五行）
 sql/schema.sql               应用版建库建表脚本（全新环境）
 sql/migration_01_app_columns.sql  从 Lab 14 模型升级的增量脚本
-src/main/java/               源码（pojo / mapper / util / web）
-src/main/resources/          mybatis-config.xml、Mapper XML、日志配置
-src/main/webapp/             index.jsp 自检页、web.xml
+src/main/java/               源码（pojo / mapper / service / web）
+src/main/resources/          applicationContext.xml、mybatis-config.xml、Mapper XML、日志配置
+src/main/webapp/             index.jsp 自检页、web.xml、WEB-INF/views/*.jsp
 db.properties.example        连接配置模板（真实密码不进仓库）
 .gitignore
 ```

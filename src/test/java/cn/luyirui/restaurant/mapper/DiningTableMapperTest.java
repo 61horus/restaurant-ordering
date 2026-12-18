@@ -1,9 +1,9 @@
 package cn.luyirui.restaurant.mapper;
 
+import cn.luyirui.restaurant.BaseSpringTest;
 import cn.luyirui.restaurant.pojo.DiningTable;
-import cn.luyirui.restaurant.util.MyBatisUtils;
-import org.apache.ibatis.session.SqlSession;
 import org.junit.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -17,22 +17,22 @@ import static org.junit.Assert.assertTrue;
 /**
  * 空桌查询的验收。
  *
- * <p>用演示数据里确定存在的两条预约来验：
- * 桌位 1 在 11-20 18:00—20:00 被占，桌位 3 在 11-20 19:00—21:00 被占。
+ * <p>用演示数据里确定存在的两条预约：桌位 1 在 11-20 18:00—20:00 被占，
+ * 桌位 3 在 11-20 19:00—21:00 被占。
  */
-public class DiningTableMapperTest {
+public class DiningTableMapperTest extends BaseSpringTest {
 
     private static final LocalDateTime FROM = LocalDateTime.of(2026, 11, 20, 18, 0);
     private static final LocalDateTime TO = LocalDateTime.of(2026, 11, 20, 20, 0);
 
+    @Autowired
+    private DiningTableMapper tableMapper;
+
     private Set<Integer> availableIds(LocalDateTime from, LocalDateTime to, int partySize) {
-        try (SqlSession session = MyBatisUtils.openSession()) {
-            return session.getMapper(DiningTableMapper.class)
-                    .findAvailable(from, to, partySize)
-                    .stream()
-                    .map(DiningTable::getTableId)
-                    .collect(Collectors.toSet());
-        }
+        return tableMapper.findAvailable(from, to, partySize)
+                .stream()
+                .map(DiningTable::getTableId)
+                .collect(Collectors.toSet());
     }
 
     @Test
@@ -57,27 +57,20 @@ public class DiningTableMapperTest {
     public void seatCountFiltersSmallTables() {
         Set<Integer> ids = availableIds(LocalDateTime.of(2026, 12, 25, 18, 0),
                                         LocalDateTime.of(2026, 12, 25, 20, 0), 8);
-        try (SqlSession session = MyBatisUtils.openSession()) {
-            DiningTableMapper mapper = session.getMapper(DiningTableMapper.class);
-            List<DiningTable> all = mapper.findAll();
-            for (DiningTable t : all) {
-                if (ids.contains(t.getTableId())) {
-                    assertTrue("返回的桌位必须坐得下，桌号 " + t.getTableNo(),
-                            t.getSeatCount() >= 8);
-                }
+        List<DiningTable> all = tableMapper.findAll();
+        for (DiningTable t : all) {
+            if (ids.contains(t.getTableId())) {
+                assertTrue("返回的桌位必须坐得下，桌号 " + t.getTableNo(), t.getSeatCount() >= 8);
             }
         }
     }
 
     @Test
     public void freeDayReturnsEveryTable() {
-        try (SqlSession session = MyBatisUtils.openSession()) {
-            DiningTableMapper mapper = session.getMapper(DiningTableMapper.class);
-            int all = mapper.findAll().size();
-            int available = mapper.findAvailable(LocalDateTime.of(2026, 12, 25, 10, 0),
-                                                 LocalDateTime.of(2026, 12, 25, 11, 0), 1).size();
-            assertEquals("没有任何预约的时段，全部桌位都应可用", all, available);
-        }
+        int all = tableMapper.findAll().size();
+        int available = tableMapper.findAvailable(LocalDateTime.of(2026, 12, 25, 10, 0),
+                                                  LocalDateTime.of(2026, 12, 25, 11, 0), 1).size();
+        assertEquals("没有任何预约的时段，全部桌位都应可用", all, available);
     }
 
     @Test

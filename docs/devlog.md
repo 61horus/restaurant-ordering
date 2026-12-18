@@ -62,3 +62,48 @@
 2. 为什么首尾相接（已有 18:00—20:00，新查 20:00—22:00）不算冲突？——提示：看判定式里的 `<`，什么时候该用 `<=`。
 3. 为什么只算 `BOOKED` / `ARRIVED`，不算 `CANCELLED` / `NO_SHOW`？——提示：状态机里"占用"这一档包含谁。
 4. 为什么 JSP 放在 `WEB-INF/views/` 而不是 `webapp/` 根目录？——提示：`WEB-INF` 下的东西浏览器直接访问不到，只能由 Servlet forward 进来。
+
+---
+
+## 2026-12-18（D3：预约冲突，核心一天）
+
+**做了什么** `[AI]`
+
+- 引入 Spring：`applicationContext.xml`（数据源、`SqlSessionFactoryBean`、`MapperScannerConfigurer`、事务管理器）、`ContextLoaderListener`、`@Service` + `@Transactional`。
+- 删掉手写的 `MyBatisUtils`：数据源和 `SqlSession` 的生命周期交给 Spring，一个应用只保留一个连接池。
+- `ReservationService.book`：粒度（R3）→ 锁桌位行 → 座位数（R4）→ 查冲突（R2）→ 插入，全在一个事务里。
+- 页面：`/tables` 加预约表单，`POST /book` 提交后重定向（PRG），结果用 session flash 显示一次。
+- 测试从 8 个涨到 17 个，全部跑在 Spring 容器里；含并发用例与触发器兜底用例。
+- **接口实测**：18:00 成功 → 再订 18:00 拒绝（带预约号）→ 19:59 拒绝（粒度）→ 19:00 拒绝（重叠）→ 99 人拒绝（座位）→ 20:00 成功（首尾相接）。
+
+**卡在哪（两个真坑）**
+
+**坑一：`${username}` 被解析成了 Windows 账号。** 测试全部报 `Access denied for user 'pan'@'localhost'`，看起来像密码错。实际是 `db.properties` 的键叫 `username`，Spring 的占位符解析不到时会**回退到系统属性**，而 `username` 正好被环境注入成了当前系统账号。
+
+改法：键名加前缀 `jdbc.username`，同时 `system-properties-mode="NEVER"` 关掉回退。**通用名（username/password/host）做配置键，迟早撞车。**
+
+**坑二：`@Transactional` 静默不生效。** `ReservationService` 只是普通类、没实现接口，而 Spring 默认用 JDK 动态代理（只能代理接口），`proxy-target-class` 为 false 时压根不创建代理——**代码照跑，事务不存在，一句报错都没有**。
+
+改法：`<tx:annotation-driven proxy-target-class="true"/>` 改用 CGLIB，并加了断言 `AopUtils.isCglibProxy(service)` 把这个前提钉死。
+
+**怎么确认并发用例不是摆设**
+
+把 `FOR UPDATE` 从 `lockById` 里删掉，只跑并发用例：
+
+```text
+同一时段只允许一个成功 expected:<1> but was:<2>
+```
+
+恢复后 17 个用例全绿。**一个没被证伪过的并发测试不值得相信**——它必须在你偷偷去掉锁的时候红给你看。
+
+**下次注意**
+
+`FOR UPDATE` 锁的是**已经存在的行**。新时段往往一条预约都没有，锁预约行等于什么也没锁；所以锁的是桌位行（`DINING_TABLE`），它天然存在。顺序必须是「先锁后查」，先查后锁等于没锁。
+
+**本人待确认**
+
+1. 为什么锁桌位行，而不是锁预约行？——提示：`FOR UPDATE` 对不存在的行无能为力。
+2. 为什么 `book()` 里冲突检查要在拿到锁**之后**？——提示：先查后锁，两个线程会同时查到"无冲突"。
+3. 触发器已经能拦重叠，Service 为什么还要判一次？——提示：触发器给不出"和哪一条冲突"这种可读信息，也挡不住先查后插。
+4. `proxy-target-class="true"` 不加会怎样？为什么会**静默**失败？——提示：JDK 动态代理只能代理接口。
+5. A2 为什么改成用 19:30 验重叠，而不是 19:59？——提示：19:59 会被 R3 粒度规则先拒，用例会以错误的理由通过。

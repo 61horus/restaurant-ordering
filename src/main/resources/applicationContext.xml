@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xsi:schemaLocation="
+         http://www.springframework.org/schema/beans  https://www.springframework.org/schema/beans/spring-beans.xsd
+         http://www.springframework.org/schema/context https://www.springframework.org/schema/context/spring-context.xsd
+         http://www.springframework.org/schema/tx      https://www.springframework.org/schema/tx/spring-tx.xsd">
+
+  <!--
+    Spring 容器：数据源、SqlSessionFactory、Mapper 代理、事务管理器、Service。
+    组件扫描只扫 service 包：Mapper 由 MapperScannerConfigurer 生成代理，
+    如果把 mapper 包也扫进来，会同时出现两个同名类型，启动就报冲突。
+  -->
+  <context:property-placeholder location="classpath:db.properties"
+                                system-properties-mode="NEVER"/>
+
+  <!-- 数据源：用 MyBatis 自带的 PooledDataSource，不额外引连接池依赖 -->
+  <bean id="dataSource" class="org.apache.ibatis.datasource.pooled.PooledDataSource">
+    <property name="driver" value="${jdbc.driver}"/>
+    <property name="url" value="${jdbc.url}"/>
+    <property name="username" value="${jdbc.username}"/>
+    <property name="password" value="${jdbc.password}"/>
+  </bean>
+
+  <!-- SqlSessionFactory 交给 Spring 管，MyBatis 只保留映射配置（settings / typeAliases / mappers） -->
+  <bean id="sqlSessionFactory" class="org.mybatis.spring.SqlSessionFactoryBean">
+    <property name="dataSource" ref="dataSource"/>
+    <property name="configLocation" value="classpath:mybatis-config.xml"/>
+  </bean>
+
+  <!-- 为每个 Mapper 接口生成代理实现，省掉手写 SqlSession.getMapper() -->
+  <bean class="org.mybatis.spring.mapper.MapperScannerConfigurer">
+    <property name="basePackage" value="cn.luyirui.restaurant.mapper"/>
+  </bean>
+
+  <context:component-scan base-package="cn.luyirui.restaurant.service"/>
+
+  <!-- 事务管理器：JDBC 单一数据源，用 DataSourceTransactionManager -->
+  <bean id="transactionManager"
+        class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
+    <property name="dataSource" ref="dataSource"/>
+  </bean>
+
+  <!--
+    proxy-target-class="true" 是必须的：Service 只是普通类、没有实现接口，
+    Spring 默认用 JDK 动态代理（只能代理接口），会静默不创建代理，
+    结果 @Transactional 完全不生效，代码照样跑，事务却不存在。
+    改成 CGLIB（继承方式代理）后注解才真正起作用。
+  -->
+  <tx:annotation-driven transaction-manager="transactionManager" proxy-target-class="true"/>
+
+  <!-- 编程式事务，测试里用来验证"抛异常就回滚" -->
+  <bean id="transactionTemplate"
+        class="org.springframework.transaction.support.TransactionTemplate">
+    <property name="transactionManager" ref="transactionManager"/>
+  </bean>
+
+</beans>

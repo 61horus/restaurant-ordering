@@ -16,6 +16,14 @@
      WHERE table_id = #{tableId}
   </select>
 
+  <!-- 行锁：事务提交或回滚前，这张桌位的这一行别的会话改不动、也锁不到 -->
+  <select id="lockById" parameterType="int" resultType="DiningTable">
+    SELECT table_id, table_no, seat_count
+      FROM DINING_TABLE
+     WHERE table_id = #{tableId}
+       FOR UPDATE
+  </select>
+
   <!--
     空桌查询：
       1) 座位数够

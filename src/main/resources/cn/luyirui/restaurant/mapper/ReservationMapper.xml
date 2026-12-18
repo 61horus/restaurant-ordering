@@ -18,4 +18,26 @@
      ORDER BY r.start_time, t.table_no
   </select>
 
+  <!-- 相交判定：已有.start < 目标.end AND 目标.start < 已有.end，首尾相接不算冲突 -->
+  <select id="findConflicts" resultType="Reservation">
+    SELECT reservation_id, customer_id, table_id,
+           start_time, end_time, party_size, status
+      FROM RESERVATION
+     WHERE table_id   = #{tableId}
+       AND status    IN ('BOOKED', 'ARRIVED')
+       AND start_time &lt; #{end}
+       AND end_time   &gt; #{start}
+     ORDER BY start_time
+  </select>
+
+  <insert id="insert" parameterType="Reservation"
+          useGeneratedKeys="true" keyProperty="reservationId">
+    INSERT INTO RESERVATION (customer_id, table_id, start_time, end_time, party_size, status)
+    VALUES (#{customerId}, #{tableId}, #{startTime}, #{endTime}, #{partySize}, #{status})
+  </insert>
+
+  <delete id="deleteById" parameterType="int">
+    DELETE FROM RESERVATION WHERE reservation_id = #{reservationId}
+  </delete>
+
 </mapper>

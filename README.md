@@ -2,7 +2,7 @@
 
 单门店餐厅的点餐与订座系统。前台订桌、服务员开单、店长维护菜品，顾客不注册、只按手机号登记。
 
-> 当前状态：**文档阶段，尚无可运行程序**。本仓库随课程逐章推进，进度见下方「当前进度」。
+> 当前状态：**三个核心功能已可运行，A1–A6 验收已完成**。验收记录见 [docs/acceptance.md](docs/acceptance.md)，进度见下方「当前进度」。
 
 ---
 
@@ -28,7 +28,8 @@
 |---|---|---|
 | F1 预约占桌 | 桌号、开始时间、用餐人数 | 不冲突则新增预约并返回预约号；冲突则拒绝并指出与哪一条预约冲突 |
 | F2 开单点菜 | 桌号、菜品、数量 | 新增订单项，同时写入**下单时刻的单价快照**；此后改菜价不影响已开订单 |
-| F3 结账 | 订单号 | 标记已付，金额 = Σ(数量 × 快照单价)，保留两位小数 |
+| F3 结账 | 订单号 | 标记已付，金额 = Σ(数量 × 快照单价)，保留两位小数；重复结账被拒 |
+| F4 菜品维护 | 菜品、上架/停售 | 停售只影响新订单，已开的单按快照价继续算 |
 
 ## 本期不做的
 
@@ -48,11 +49,14 @@
 - [x] Spring 容器与事务：`applicationContext.xml`、`@Transactional`、CGLIB 代理
 - [x] 预约下单与冲突判定：事务内锁桌位行 + 重叠判定 + 触发器兜底
 - [x] 预约页面：`POST /book` 提交、重定向、flash 提示
-- [ ] 订单两张表的 Mapper
-- [ ] 开单点菜与单价快照
-- [ ] 结账
-- [ ] 登录
-- [ ] Spring MVC 页面（目前仍是 Servlet + JSP）
+- [x] 订单两张表的 Mapper（含 `<collection>` 嵌套结果映射）
+- [x] 开单点菜与单价快照、同菜合并
+- [x] 结账：金额汇总、冻结、重复结账被拒
+- [x] 登录：`STAFF` 表 + 拦截器 + 会话
+- [x] 迁移到 Spring MVC：`DispatcherServlet` + `@Controller` + 视图解析 + 拦截器
+- [x] 菜品上架 / 停售
+- [x] 统一编码、错误页、页面收口
+- [x] 验收记录 A1–A6（`docs/acceptance.md`）
 
 ## 与数据库课程作业的关系
 
@@ -65,14 +69,16 @@
 ```text
 README.md                    项目入口
 docs/requirements.md         功能、规则、验收、边界
+docs/acceptance.md           A1–A6 的实际执行记录（条件/步骤/预期/实际/结论）
 docs/plan.md                 阶段划分与逐日任务
 docs/environment.md          开发环境与验证方法
 docs/devlog.md               开发日志（每天五行）
-sql/schema.sql               应用版建库建表脚本（全新环境）
+sql/schema.sql               应用版建库建表脚本（全新环境，含 STAFF）
 sql/migration_01_app_columns.sql  从 Lab 14 模型升级的增量脚本
+sql/migration_02_staff.sql   员工账号表的增量脚本
 src/main/java/               源码（pojo / mapper / service / web）
-src/main/resources/          applicationContext.xml、mybatis-config.xml、Mapper XML、日志配置
-src/main/webapp/             index.jsp 自检页、web.xml、WEB-INF/views/*.jsp
+src/main/resources/          applicationContext.xml、spring-mvc.xml、mybatis-config.xml、Mapper XML
+src/main/webapp/WEB-INF/     web.xml、views/*.jsp（JSP 一律放在 WEB-INF 下，不能直接访问）
 db.properties.example        连接配置模板（真实密码不进仓库）
 .gitignore
 ```
@@ -80,11 +86,40 @@ db.properties.example        连接配置模板（真实密码不进仓库）
 ## 本地启动
 
 ```bat
-mvn clean package          # 编译 + 跑冒烟测试 + 打 war
-# 把 target/restaurant-ordering.war 放进 Tomcat 的 webapps，或直接用 IDE 的 Tomcat 配置
+mvn clean test             # 25 个用例，含并发与事务回滚
+mvn clean package          # 打 war
+:: 把 target/restaurant-ordering.war 放进 Tomcat 的 webapps
 ```
 
-打开 `/` 是环境自检页，`/health` 会真正查一次数据库并打出行数。
+打开 `http://127.0.0.1:8080/restaurant-ordering/`，用 `admin / admin123` 登录。
+`/health` 不需要登录，会真查一次数据库并打出行数。
+
+页面：`/tables` 查空桌与预约、`/order` 开单点菜结账、`/menu` 上架停售。
+
+## 一次请求经过哪些层
+
+以「加菜」为例，从浏览器点到数据库：
+
+```text
+浏览器 POST /order/add
+  ① LoginInterceptor.preHandle        没登录就跳 /login，带原地址
+  ② OrderController.add()             接参数、调 Service、决定重定向到哪
+  ③ OrderService.addItem()            @Transactional 开始事务
+       → OrderMapper.lockById()         SELECT … FOR UPDATE 锁订单行
+       → MenuItemMapper.findById()      取菜价，判停售
+       → OrderItemMapper.insert()       写入 unit_price 快照
+  ④ 事务提交，返回 OrderResult（失败也是返回值，不抛异常）
+  ⑤ 重定向 GET /order?orderId=…        PRG，刷新不重复提交
+  ⑥ order.jsp                         渲染 detail ＋ items
+```
+
+MyBatis 参数绑定只有三种写法，代码里都能找到实例：
+`#{orderId}` 单个基本类型、`@Param("orderId")` 多参数、`parameterType` 传对象取属性。
+
+## 已知缺口
+
+密码只存 SHA-256 无盐、无按钮级权限、无支付流水与退款、无分页与导出、页面样式内联。
+逐条原因见 [docs/acceptance.md](docs/acceptance.md) 第 9 节。
 
 ## 环境（摘要）
 

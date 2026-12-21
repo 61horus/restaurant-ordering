@@ -107,3 +107,116 @@
 3. 触发器已经能拦重叠，Service 为什么还要判一次？——提示：触发器给不出"和哪一条冲突"这种可读信息，也挡不住先查后插。
 4. `proxy-target-class="true"` 不加会怎样？为什么会**静默**失败？——提示：JDK 动态代理只能代理接口。
 5. A2 为什么改成用 19:30 验重叠，而不是 19:59？——提示：19:59 会被 R3 粒度规则先拒，用例会以错误的理由通过。
+
+---
+
+## 2026-12-18（D4：开单点菜与单价快照）
+
+**做了什么**
+
+- `ORDER`/`ORDER_ITEM` 两张表的 Mapper：开单、查进行中订单、锁订单行、写明细、累加数量、汇总金额。
+- `OrderDetail` + `<collection>` 嵌套结果映射：一条 SQL 取回订单与明细，避免 N+1。
+- `OrderService`：开单（一桌一单）、加菜（停售拦截、同菜合并、写快照价）、详情。
+- 页面 `/order`：开单、明细、合计、加菜、结账入口。
+- `OrderServiceTest` 8 个用例，覆盖快照价、改价不影响历史、同菜合并、停售拒绝。
+
+**卡在哪** `[AI]`
+
+1. **`${detail.isOpen}` 报 500。** JavaBean 属性名由 getter 决定，`isOpen()` 对应的属性叫 `open`，
+   EL 里写 `isOpen` 会去找 `getIsOpen()`，找不到就抛异常。改成 `${detail.open}`。
+   同理 `${detail.isPaid}` 能work是因为 getter 恰好叫 `getIsPaid()` —— 这不是"对"，只是碰巧。
+2. **`<c:if>` 塞进 HTML 标签属性里，JSP 解析报"结束标签不对称"。** 标签体里拼属性是模板文本，
+   解析器很容易错位。改成 EL 三元：`<option value="…" ${m.isAvailable ? '' : 'disabled'}>`。
+3. **用 PowerShell 改 JSP，中文全变乱码。** `Get-Content`/`Set-Content` 在中文 Windows 上默认按 GBK 读写，
+   UTF-8 文件读进来就已经是乱码，写回去把乱码固化，还顺带写坏了一个 `</c:if>`。
+   教训：UTF-8 文本用编辑器读写，不要用默认编码的 shell 管道。
+
+**怎么确认快照是对的**
+
+把订单里的菜价从 48 改成 999，订单金额仍是 64.00；还原后菜价回到 48。用例里也有一模一样的断言，
+所以这不是手工碰巧看到的结果。
+
+**下次注意**
+
+`LEFT JOIN` 在"订单没有明细"时会造出一行全 `null` 的假明细，MyBatis 照样把它装进集合。
+要么在 SQL 里过滤，要么在 Service 里按主键判空剔除（这里用 `removeIf(item -> item.getItemId() == null)`）。
+集合映射里 `<id>` 必须写，否则 MyBatis 分不清哪些行属于同一条明细。
+
+**本人待确认**
+
+1. `ORDER_ITEM` 为什么非要存 `unit_price`，查询时 join 菜价不行吗？——提示：菜价会变，账单不能变。
+2. 一行假明细是怎么来的？`<id>` 去掉会发生什么？——提示：行折叠靠主键。
+3. 同菜合并在哪一层做？为什么不在页面上禁掉重复选择？——提示：页面可以绕过。
+
+---
+
+## 2026-12-19（D5：结账与登录）
+
+**做了什么**
+
+- `checkout()`：锁订单行 → 汇总 `Σ(数量 × 快照单价)` → `UPDATE … SET status='PAID' WHERE status='OPEN'`。
+- 幂等：靠 UPDATE 的受影响行数判断，重复结账影响 0 行即拒绝，返回的金额为 `null`。
+- `STAFF` 表 + `migration_02_staff.sql`（密码存 SHA-256，仓库无明文）、`AuthService`、`/login`、`LoginInterceptor`。
+- `CheckoutResult`/`OrderResult`：业务拒绝是返回值，不是异常。
+
+**卡在哪** `[AI]`
+
+`staff` 表的列名一开始想叫 `role`，MySQL 8 里 `ROLE` 是保留字，直接建表报错，改成 `role_name`。
+
+**为什么用"受影响行数"做幂等**
+
+先查再改在并发下不成立：两个请求都查到 `OPEN`，都往下走。带条件的 UPDATE 由数据库保证只有一个能改到，
+另一个拿到 0 行。**判断依据来自数据库的返回，而不是自己刚才读到的状态。**
+
+**下次注意**
+
+登录成功后换一个新会话（`invalidate()` 再 `getSession(true)`），防会话固定攻击；
+失败提示不区分"用户不存在"和"密码错"，避免泄露账号是否存在。
+
+**本人待确认**
+
+1. 幂等为什么不能"先 SELECT 状态再 UPDATE"？——提示：读到的状态随时会过期。
+2. 拦截器和过滤器差在哪？为什么登录用拦截器？——提示：Filter 在 DispatcherServlet 之前。
+3. SHA-256 不加盐的问题是什么？生产该用什么？
+
+---
+
+## 2026-12-21（D6 + D7：迁 Spring MVC、停售、验收与交付）
+
+**做了什么**
+
+- **Servlet 全换成 Spring MVC**：`DispatcherServlet` 映射 `/`，`spring-mvc.xml` 管 Controller 与视图解析，
+  `applicationContext.xml` 仍是父容器管数据源/事务；`TablesController`、`OrderController`、`MenuController`、
+  `AuthController`、`HealthController`、`HomeController` 替换掉三个 Servlet。
+- 菜品上架/停售页 `/menu`，停售只拦新下单。
+- `CharacterEncodingFilter` 统一 UTF-8，`error-page` 指向 `error.jsp`，JSP 全部收进 `WEB-INF/views`。
+- `docs/acceptance.md`：A1–A6 的实际执行记录。
+
+**卡在哪** `[AI]`
+
+1. **`DispatcherServlet` 映射 `/` 之后，根目录的 `index.jsp` 再也访问不到**——`/` 的请求全进了前端控制器。
+   把首页挪到 `WEB-INF/views/home.jsp`，加一个 `HomeController` 映射 `/`。
+2. **重新部署后连续 404。** Tomcat 重新部署 war 有 20–40 秒窗口，期间容器自己回 404。
+   必须轮询 `/health` 直到 200，不能拷完就测——否则会把"还没起来"误判成"代码错了"。
+3. **首页和 `/tables` 的父子容器边界踩过一次**：把 `component-scan` 写成整个 `cn.luyirui.restaurant`
+   会同时扫到 Service 和 Controller，Service 被创建两遍、事务代理对不上。最终是两个容器各扫各的包。
+
+**验收结果**
+
+A1–A6 全部通过，关键证据：可用桌位列表在有预约时确实少了 T03、次日同时段又出现；
+重叠提交前后计数都是 2；菜价 48 → 999 订单金额仍是 64.00；停售后明细行数 0 → 0；
+结账后加菜被拒且金额 96.00 不变。
+
+`mvn clean test` 25 个用例全绿（新增 `OrderServiceTest` 8 个）。
+
+**下次注意**
+
+业务拒绝返回结果对象、系统故障抛异常，这条线不能糊：前者要显示给用户，后者要回滚并留日志。
+两者都用异常，页面上就会出现"500 加一句人话"的割裂感。
+
+**本人待确认**
+
+1. 父容器和子容器各放什么？为什么 Controller 能注入 Service、反过来不行？
+2. 为什么 JSP 必须放 `WEB-INF` 下？
+3. A4 的金额如果改成"查询时现算菜价"，会怎么坏？用哪一句 SQL 能立刻发现？
+4. 这四条规则里，哪一条是数据库层兜底、哪一条只能靠应用层？为什么不能全靠触发器？

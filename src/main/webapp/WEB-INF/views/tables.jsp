@@ -21,11 +21,20 @@
     .ok { color: #1b5e20; background: #e8f5e9; border: 1px solid #c8e6c9; padding: 8px 12px; margin: 14px 0; font-size: 14px; }
     .empty { color: #888; font-size: 14px; }
     .tag { display: inline-block; padding: 1px 8px; border-radius: 3px; background: #e8f5e9; color: #2e7d32; font-size: 12px; }
+    .nav { border-bottom: 1px solid #e0e0e0; padding-bottom: 10px; margin-bottom: 20px; font-size: 14px; }
+    .nav a { margin-right: 16px; text-decoration: none; color: #1565c0; }
+    .nav .who { float: right; color: #666; }
   </style>
 </head>
 <body>
 
-<p class="sub"><a href="${pageContext.request.contextPath}/">← 首页</a></p>
+<div class="nav">
+  <a href="${pageContext.request.contextPath}/">首页</a>
+  <a href="${pageContext.request.contextPath}/tables">查空桌 / 预约</a>
+  <a href="${pageContext.request.contextPath}/order">开单点菜</a>
+  <a href="${pageContext.request.contextPath}/menu">菜品维护</a>
+  <span class="who">${sessionScope.staffName} · <a href="${pageContext.request.contextPath}/logout">退出</a></span>
+</div>
 
 <h1>查空桌与预约</h1>
 <p class="sub">按日期与时段查询可用桌位。占用中的预约（已订 / 已到店）才会挡住桌位，取消和未到不算。</p>

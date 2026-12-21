@@ -37,6 +37,24 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON restaurant_db.* TO 'restaurant_app'@'loc
 
 该账号的实际认证插件是 `mysql_native_password`（本机 `my.ini` 的 `authentication_policy` 优先于默认值），连接串里的 `allowPublicKeyRetrieval` 目前是备用项，换环境时可能需要。
 
+### 2.1.1 初始化脚本
+
+| 场景 | 脚本 |
+|---|---|
+| 全新环境 | `sql/schema.sql`（含 8 张表、视图、索引、触发器、演示数据） |
+| 从 Lab 14 模型升级 | `sql/migration_01_app_columns.sql` → `sql/migration_02_staff.sql` |
+
+应用账号没有 DDL 权限，所以脚本一律用 root 执行：
+
+```bat
+mysql -u root -p --default-character-set=utf8mb4 < sql\schema.sql
+```
+
+触发器以 `DEFINER=root` 创建，应用账号插数据时触发器仍按 root 权限执行——这是刻意留的：
+应用层没有 DDL 权限，但数据库层的兜底约束照样生效。
+
+演示账号 `admin / admin123`，`STAFF` 表里只存 SHA-256（`SHA2('admin123',256)`），明文不在库里也不在仓库里。
+
 ### 2.2 连接串
 
 ```text

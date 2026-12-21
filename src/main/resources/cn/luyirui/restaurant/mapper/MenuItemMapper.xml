@@ -30,4 +30,11 @@
      WHERE m.menu_item_id = #{menuItemId}
   </select>
 
+  <!-- 只改上架状态，不动 price：已开订单看的是 ORDER_ITEM.unit_price 快照 -->
+  <update id="updateAvailability" parameterType="MenuItem">
+    UPDATE MENU_ITEM
+       SET is_available = #{isAvailable}
+     WHERE menu_item_id = #{menuItemId}
+  </update>
+
 </mapper>

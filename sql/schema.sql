@@ -152,9 +152,25 @@ JOIN   DINING_TABLE t ON t.table_id = o.table_id
 LEFT JOIN ORDER_ITEM oi ON oi.order_id = o.order_id
 GROUP  BY o.order_id, t.table_no, o.order_time, o.status, o.is_paid;
 
+-- ⑩ 员工账号（登录用）。密码只存 SHA-256，明文不进库也不进仓库。
+CREATE TABLE STAFF (
+  staff_id      INT         NOT NULL AUTO_INCREMENT,
+  username      VARCHAR(32) NOT NULL,
+  password_hash CHAR(64)    NOT NULL COMMENT 'SHA-256 十六进制；生产应换 bcrypt/Argon2 并加盐',
+  display_name  VARCHAR(32) NOT NULL,
+  role_name     VARCHAR(16) NOT NULL DEFAULT 'WAITER' COMMENT 'MANAGER/WAITER/RECEPTION',
+  CONSTRAINT pk_staff          PRIMARY KEY (staff_id),
+  CONSTRAINT uq_staff_username UNIQUE (username),
+  CONSTRAINT chk_staff_role    CHECK (role_name IN ('MANAGER','WAITER','RECEPTION'))
+) ENGINE=InnoDB COMMENT='员工账号';
+
 -- ======================================================================
 -- 演示数据（仅用于本地演示与验收场景，不是真实业务数据）
 -- ======================================================================
+
+INSERT INTO STAFF (username, password_hash, display_name, role_name) VALUES
+  ('admin', SHA2('admin123', 256), '值班经理', 'MANAGER');
+
 INSERT INTO CUSTOMER (name, phone) VALUES
   ('张小雨', '13800000001'),
   ('李静',   '13800000002'),

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.luyirui.restaurant.mapper.OrderMapper">
+
+  <resultMap id="orderMap" type="Order">
+    <id     property="orderId"   column="order_id"/>
+    <result property="tableId"   column="table_id"/>
+    <result property="orderTime" column="order_time"/>
+    <result property="isPaid"    column="is_paid"/>
+    <result property="status"    column="status"/>
+  </resultMap>
+
+  <!--
+    嵌套结果映射：一条 SQL 把订单和明细一起取回来，MyBatis 按 order_id 把行折叠成一个对象。
+    比"先查订单、再循环查明细"少了 N+1 次查询。
+    明细侧必须有 <id>（item_id），否则 MyBatis 无法判断哪些行属于同一条明细。
+  -->
+  <resultMap id="detailMap" type="OrderDetail">
+    <id     property="orderId"   column="order_id"/>
+    <result property="tableId"   column="table_id"/>
+    <result property="tableNo"   column="table_no"/>
+    <result property="orderTime" column="order_time"/>
+    <result property="status"    column="status"/>
+    <result property="isPaid"    column="is_paid"/>
+    <collection property="items" ofType="OrderItem">
+      <id     property="itemId"     column="item_id"/>
+      <result property="orderId"    column="order_id"/>
+      <result property="menuItemId" column="menu_item_id"/>
+      <result property="quantity"   column="quantity"/>
+      <result property="unitPrice"  column="unit_price"/>
+      <result property="itemName"   column="item_name"/>
+    </collection>
+  </resultMap>
+
+  <sql id="orderColumns">
+    order_id, table_id, order_time, is_paid, status
+  </sql>
+
+  <select id="findById" parameterType="int" resultMap="orderMap">
+    SELECT <include refid="orderColumns"/> FROM ORDERS WHERE order_id = #{orderId}
+  </select>
+
+  <select id="findOpenByTable" parameterType="int" resultMap="orderMap">
+    SELECT <include refid="orderColumns"/>
+      FROM ORDERS
+     WHERE table_id = #{tableId}
+       AND status = 'OPEN'
+     ORDER BY order_time DESC
+     LIMIT 1
+  </select>
+
+  <select id="lockById" parameterType="int" resultMap="orderMap">
+    SELECT <include refid="orderColumns"/>
+      FROM ORDERS
+     WHERE order_id = #{orderId}
+       FOR UPDATE
+  </select>
+
+  <insert id="insert" parameterType="Order" useGeneratedKeys="true" keyProperty="orderId">
+    INSERT INTO ORDERS (table_id, order_time, is_paid, status)
+    VALUES (#{tableId}, #{orderTime}, #{isPaid}, #{status})
+  </insert>
+
+  <update id="markPaid" parameterType="int">
+    UPDATE ORDERS
+       SET is_paid = 1, status = 'PAID'
+     WHERE order_id = #{orderId}
+       AND status = 'OPEN'
+  </update>
+
+  <select id="findDetailById" parameterType="int" resultMap="detailMap">
+    SELECT o.order_id, o.table_id, o.order_time, o.is_paid, o.status,
+           t.table_no,
+           oi.item_id, oi.menu_item_id, oi.quantity, oi.unit_price,
+           m.item_name
+      FROM ORDERS o
+      JOIN DINING_TABLE t ON t.table_id = o.table_id
+      LEFT JOIN ORDER_ITEM oi ON oi.order_id = o.order_id
+      LEFT JOIN MENU_ITEM  m  ON m.menu_item_id = oi.menu_item_id
+     WHERE o.order_id = #{orderId}
+     ORDER BY oi.item_id
+  </select>
+
+</mapper>

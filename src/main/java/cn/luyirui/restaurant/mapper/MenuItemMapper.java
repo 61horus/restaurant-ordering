@@ -13,4 +13,7 @@ public interface MenuItemMapper {
     List<MenuItem> findByCategory(Integer categoryId);
 
     MenuItem findById(Integer menuItemId);
+
+    /** 上架 / 停售。停售只影响新订单，已有订单项的快照价不受影响。 */
+    int updateAvailability(MenuItem item);
 }

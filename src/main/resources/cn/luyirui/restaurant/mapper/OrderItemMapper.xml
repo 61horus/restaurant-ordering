@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.luyirui.restaurant.mapper.OrderItemMapper">
+
+  <select id="findByOrderAndItem" resultType="OrderItem">
+    SELECT item_id, order_id, menu_item_id, quantity, unit_price
+      FROM ORDER_ITEM
+     WHERE order_id = #{orderId}
+       AND menu_item_id = #{menuItemId}
+  </select>
+
+  <insert id="insert" parameterType="OrderItem" useGeneratedKeys="true" keyProperty="itemId">
+    INSERT INTO ORDER_ITEM (order_id, menu_item_id, quantity, unit_price)
+    VALUES (#{orderId}, #{menuItemId}, #{quantity}, #{unitPrice})
+  </insert>
+
+  <!-- 只加数量，不碰 unit_price：快照价是历史事实 -->
+  <update id="increaseQuantity">
+    UPDATE ORDER_ITEM
+       SET quantity = quantity + #{delta}
+     WHERE item_id = #{itemId}
+  </update>
+
+  <select id="sumAmount" parameterType="int" resultType="java.math.BigDecimal">
+    SELECT COALESCE(SUM(quantity * unit_price), 0.00)
+      FROM ORDER_ITEM
+     WHERE order_id = #{orderId}
+  </select>
+
+</mapper>

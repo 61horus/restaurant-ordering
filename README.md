@@ -58,6 +58,20 @@
 - [x] 统一编码、错误页、页面收口
 - [x] 验收记录 A1–A6（`docs/acceptance.md`）
 
+### 尚未完成
+
+- 退款与撤销结账：没有支付流水表，现在只能结账，退不了。
+- 按钮级权限：任何登录员工都能停售菜品、结账；`role_name` 列留着但没用。
+- 分页与报表：订单列表没有分页，"当天营业额"要从视图里手查。
+- 顾客端：顾客不登录，全部由前台代操作。
+
+### 下一步准备做什么
+
+1. 补支付流水表，把"结账"和"收款记录"拆开，才有退款可谈。
+2. 按 `role_name` 分菜单与按钮，至少让店长和服务员看到的操作不同。
+3. 订单列表加分页，接上已有的 `v_OrderSummary` 视图做当天营业额页。
+4. 补 IDEA 本地运行配置说明（现在只有命令行 Maven + Tomcat 的跑法）。
+
 ## 与数据库课程作业的关系
 
 数据模型（7 表、26 属性、ER 图、约束设计）来自本人数据库课程 Lab 14 的作业，本仓库沿用它作为起点。
@@ -115,6 +129,19 @@ mvn clean package          # 打 war
 
 MyBatis 参数绑定只有三种写法，代码里都能找到实例：
 `#{orderId}` 单个基本类型、`@Param("orderId")` 多参数、`parameterType` 传对象取属性。
+
+结果变成对象走的是另一条路，有四种情况，都能在 Mapper XML 里指出位置：
+
+| 情况 | 怎么映射 | 实例 |
+|---|---|---|
+| 列名与属性名一致 | 靠 `mapUnderscoreToCamelCase` 自动转：`table_id` → `tableId` | `MenuItemMapper.findById` |
+| 列名与属性名不一致 | `<resultMap>` 显式写 property ↔ column | `OrderMapper.orderMap` |
+| 一个对象含子集合 | `<resultMap>` 里嵌 `<collection>`，靠 `<id>` 决定哪些行折叠进同一个对象 | `OrderMapper.detailMap`（订单 + 明细一条 SQL 取回） |
+| 单列聚合 | `resultType` 直接是基本类型或 `BigDecimal` | `OrderItemMapper.sumAmount` |
+
+关键一条：`<collection>` 里不写 `<id>`，MyBatis 分不清哪些行属于同一条明细，
+要么合并错，要么每条明细都变成一个独立对象。`LEFT JOIN` 在"订单没有明细"时还会造出一行全 `null` 的假明细，
+`OrderService.detail()` 用 `removeIf(item -> item.getItemId() == null)` 把它剔掉。
 
 ## 已知缺口
 
